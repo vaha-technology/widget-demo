@@ -14,6 +14,16 @@ The widget should load on localhost straight away. If it doesn't, the API or S3 
 
 The widget's JS and CSS URLs come from `.env` (`VITE_BIONIQ_JS_URL`, `VITE_BIONIQ_CSS_URL`). They currently point at staging.
 
+## Deployment and password protection
+
+On Heroku, `npm start` runs `server.js`, which serves the built `dist/` folder. To put the site behind HTTP Basic Auth, set both config vars:
+
+```bash
+heroku config:set BASIC_AUTH_USER=<user> BASIC_AUTH_PASSWORD=<password> -a <app>
+```
+
+If either one is unset, the site is public. To try it locally: `npm run build && BASIC_AUTH_USER=demo BASIC_AUTH_PASSWORD=demo npm start`.
+
 ## Project layout
 
 | File | Purpose |
@@ -23,6 +33,7 @@ The widget's JS and CSS URLs come from `.env` (`VITE_BIONIQ_JS_URL`, `VITE_BIONI
 | `src/components/bioniq-playground.tsx` | Demo control panel for trying different configs. |
 | `src/config/playground-options.ts` | Countries, locales, surveys, themes and default config. |
 | `src/config/config-storage.ts` | Saves the playground config to `localStorage`. |
+| `server.js` | Production static server with optional Basic Auth. |
 
 ## Using the widget
 

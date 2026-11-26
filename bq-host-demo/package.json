@@ -8,12 +8,12 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start": "serve -s dist"
+    "start": "node server.js"
   },
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "serve": "^14.2.8"
+    "serve-handler": "^6.1.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
