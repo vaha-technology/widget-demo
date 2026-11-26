@@ -1,91 +1,122 @@
-import { useEffect, useRef, memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { loadScript, loadStylesheet } from "../lib/load-assets";
 
-export interface BioniqSurveyConfig {
+export interface BioniqQuizWidgetProps {
   questionnaire_key: string;
-  callback_url: string;
   host_context: string;
+  /** CSS id selector of the element the widget mounts into. Defaults to "#app". */
+  selector?: string;
+  locale?: string;
+  country_code?: string;
+  distributor_id?: string;
+  callback_url?: string;
+  questionnaire_theme?: string;
+  email_to_prefill?: string;
+  name_to_prefill?: string;
+  additional_data?: Record<string, unknown>;
+  onInit?: () => void;
+  /** Any extra fields are passed through to the SDK as-is. */
+  [key: string]: unknown;
+}
+
+/** Config passed to the SDK's init(). */
+export interface BioniqSurveyConfig extends BioniqQuizWidgetProps {
   selector: string;
-  locale: string;
-  onInit: () => void;
-  [key: string]: any;
+}
+
+interface BioniqSdk {
+  init?: (config: BioniqSurveyConfig) => void;
 }
 
 declare global {
   interface Window {
-    bqSurvey?: { init?: (config: BioniqSurveyConfig) => void };
-    quiz?: { init?: (config: BioniqSurveyConfig) => void };
+    bqSurvey?: BioniqSdk;
+    quiz?: BioniqSdk;
   }
 }
 
-export const BioniqQuizWidget = memo((props: any) => {
-  // CRITICAL: This ref ensures we only ever call .init() ONCE per page load
+const JS_URL = import.meta.env.VITE_BIONIQ_JS_URL;
+const CSS_URL = import.meta.env.VITE_BIONIQ_CSS_URL;
+
+// After the script loads, the SDK global may register a moment later.
+// Poll for it every 100ms, for up to 2 seconds.
+const SDK_POLL_INTERVAL_MS = 100;
+const SDK_POLL_MAX_ATTEMPTS = 20;
+
+const getSdk = () => window.bqSurvey ?? window.quiz;
+
+/**
+ * Loads the Bioniq SDK assets and calls init() once.
+ *
+ * The SDK is initialised a single time per mount, with the props from the
+ * first render. Changing props later has no effect, so to apply a new config
+ * either reload the page or remount the component with a new `key`.
+ */
+export const BioniqQuizWidget = memo(function BioniqQuizWidget(
+  props: BioniqQuizWidgetProps,
+) {
+  // Capture the first-render props: init() must only ever see one config.
+  const [initialProps] = useState(props);
+  const mountId = (initialProps.selector ?? "#app").replace(/^#/, "");
+
+  // Guards against a second init(), e.g. from React StrictMode re-running effects.
   const hasInitialized = useRef(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. If we've already started the process, get out.
     if (hasInitialized.current) return;
 
-    const jsUrl = import.meta.env.VITE_BIONIQ_JS_URL;
-    const cssUrl = import.meta.env.VITE_BIONIQ_CSS_URL;
-    const mountId = props.selector?.replace("#", "") || "app";
+    if (!JS_URL) {
+      setError("VITE_BIONIQ_JS_URL is not set. Check your .env file.");
+      return;
+    }
 
-    const startWidget = () => {
-      if (hasInitialized.current) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-      const sdk = window.bqSurvey || window.quiz;
-      const el = document.getElementById(mountId);
+    const startWidget = (attempt = 0) => {
+      if (cancelled || hasInitialized.current) return;
 
-      if (el && sdk?.init) {
+      const sdk = getSdk();
+      if (sdk?.init && document.getElementById(mountId)) {
         hasInitialized.current = true;
-
-        const finalConfig = {
-          questionnaire_key: props.questionnaire_key,
-          callback_url: props.callback_url,
-          host_context: props.host_context,
-          selector: `#${mountId}`,
-          onInit: props.onInit,
-          locale: props.locale,
-          ...props,
-        };
-        console.log(props)
-        console.log("host");
-        console.log("flight");
-        console.log(finalConfig);
-
-        sdk.init(finalConfig);
-      } else {
-        setTimeout(startWidget, 100);
+        sdk.init({ ...initialProps, selector: `#${mountId}` });
+        return;
       }
+
+      if (attempt >= SDK_POLL_MAX_ATTEMPTS) {
+        setError(
+          "Widget script loaded, but window.bqSurvey.init was not found.",
+        );
+        return;
+      }
+      timer = setTimeout(() => startWidget(attempt + 1), SDK_POLL_INTERVAL_MS);
     };
 
-    // Asset Injection
-    if (cssUrl && !document.querySelector(`link[href="${cssUrl}"]`)) {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = cssUrl;
-      document.head.appendChild(link);
-    }
+    if (CSS_URL) loadStylesheet(CSS_URL);
 
-    if (jsUrl) {
-      const existingScript = document.querySelector(`script[src="${jsUrl}"]`);
-      if (!existingScript) {
-        const script = document.createElement("script");
-        script.src = jsUrl;
-        script.async = true;
-        script.onload = startWidget;
-        document.body.appendChild(script);
-      } else {
-        startWidget();
-      }
-    }
-  }, []); // Only runs on mount
+    loadScript(JS_URL).then(
+      () => startWidget(),
+      (e: Error) => {
+        // Usually a network issue: geo-restriction of the API or S3 bucket.
+        if (!cancelled) setError(e.message);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [initialProps, mountId]);
 
   return (
-    <div
-      className="bioniq-widget-wrapper test-class"
-      style={{ height: "100%", width: "100%", overflowY: "auto" }}
-    >
-      <div id={props.selector?.replace("#", "") || "app"}></div>
+    <div className="bioniq-widget-wrapper">
+      {error && (
+        <div className="bioniq-widget-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div id={mountId} />
     </div>
   );
 });

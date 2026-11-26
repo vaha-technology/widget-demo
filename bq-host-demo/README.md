@@ -1,21 +1,51 @@
-This repository serves as an example to demonstrate the widget injection.
+# Bioniq Survey – Host Demo
 
-- Navigate to bq-host-demo if you aren't there already (cd bq-host-demo)
-- npm install
-- npm run dev
+Example host app showing how to inject the Bioniq survey widget into a React page.
 
-This should already start off the widget on the localhost.
+## Running
 
-If it does not start, must be georestriction of the API or S3 bucket that requires network configuration Bioniq's end - please contact Igor Luczko <igor@bioniq.com>.
+```bash
+cd bq-host-demo
+npm install
+npm run dev
+```
 
-Next, navigate to app.tsx, and review the component call:
+The widget should load on localhost straight away. If it doesn't, the API or S3 bucket is probably geo-restricted and needs network configuration on Bioniq's end. Contact Igor Luczko <igor@bioniq.com>.
 
+The widget's JS and CSS URLs come from `.env` (`VITE_BIONIQ_JS_URL`, `VITE_BIONIQ_CSS_URL`). They currently point at staging.
+
+## Project layout
+
+| File | Purpose |
+| --- | --- |
+| `src/components/survey-widget.tsx` | `BioniqQuizWidget`: loads the SDK assets and calls `init()` once. **This is the part a host integrates.** |
+| `src/lib/load-assets.ts` | Script/stylesheet injection, de-duplicated per URL. |
+| `src/components/bioniq-playground.tsx` | Demo control panel for trying different configs. |
+| `src/config/playground-options.ts` | Countries, locales, surveys, themes and default config. |
+| `src/config/config-storage.ts` | Saves the playground config to `localStorage`. |
+
+## Using the widget
+
+```tsx
 <BioniqQuizWidget
-distributor_id="999-PROMO"
-country_code="PL"
-onInit={() => console.log("host callback: Survey Loaded!")}
-host_context="herbalife"
-selector="#bq-survey"
+  questionnaire_key="hlf_questionnaire_test"
+  host_context="herbalife"
+  distributor_id="999-PROMO"
+  country_code="PL"
+  locale="pl-PL"
+  selector="#bq-survey"
+  onInit={() => console.log("host callback: Survey Loaded!")}
 />
+```
 
-Furthermore, go to component "survey-widget.tsx" and from there review the comments in the code.
+- The SDK is initialised **once per mount**, using the props from the first render. To apply a new config, reload the page (the playground does this) or remount the component with a new `key`.
+- Any extra props are passed through to the SDK's `init()` as-is.
+- If the script fails to load, or `window.bqSurvey.init` doesn't appear within 2 seconds, the component shows an error message.
+
+## Locales
+
+Pass `locale` as a string, e.g. `locale="pl-PL"`. Supported locales are listed in `LOCALES` in `src/config/playground-options.ts`. Any other value renders English.
+
+## Vanilla JS demo
+
+`html-demo/` contains a framework-free version. See `html-demo/readme.md`.
