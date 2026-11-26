@@ -49,6 +49,24 @@ If either one is unset, the site is public. To try it locally: `npm run build &&
 />
 ```
 
+### Init params (SDK v0.3.2)
+
+| Param | Notes |
+| --- | --- |
+| `selector` | Mount target. Defaults to `#app` in this wrapper (the SDK's own default is `#bq-survey`). |
+| `questionnaire_key` | The current SDK build always loads `hlf_survey`, whatever value is passed. |
+| `locale`, `country_code` | Market and language. |
+| `host_context` | `"flight"` turns on Conviva tracking (and a disclaimer for FR). |
+| `distributor_id` | Sent as the lead's sponsor ID and to analytics. |
+| `callback_url` | Where the post-quiz checkout button goes. |
+| `email_to_prefill`, `name_to_prefill` | Prefill the lead form. |
+| `read_local_files` | Boolean flag. |
+| `i18n` | `{ distribution, secret, defaultLocale, appVersion }` for Phrase OTA. The SDK has built-in defaults. |
+| `onInit` | Called after the widget mounts. The SDK also dispatches a `vue_app_ready` window event. |
+| `questionnaire_theme`, `additional_data` | Not read by the current SDK build. |
+
+Every param can be set from the playground's control panel. "Init payload preview" shows exactly what will be sent.
+
 - The SDK is initialised **once per mount**, using the props from the first render. To apply a new config, reload the page (the playground does this) or remount the component with a new `key`.
 - Any extra props are passed through to the SDK's `init()` as-is.
 - If the script fails to load, or `window.bqSurvey.init` doesn't appear within 2 seconds, the component shows an error message.

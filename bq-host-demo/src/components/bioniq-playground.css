@@ -7,8 +7,9 @@
 
 /* --- Sidebar --- */
 .pg-sidebar {
-  flex: 0 0 280px;
-  width: 280px;
+  flex: 0 0 320px;
+  width: 320px;
+  height: 100vh;
   padding: 25px;
   background: #141414;
   border-right: 1px solid #222;
@@ -31,7 +32,7 @@
 .pg-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
 }
 
 .pg-grid {
@@ -82,29 +83,88 @@
   color: #e66;
 }
 
-.pg-toggle {
-  padding: 10px 0;
-  background: none;
-  border: 1px dashed #333;
-  border-radius: 6px;
+.pg-field-hint,
+.pg-section-hint {
+  margin-top: 6px;
   font-size: 11px;
-  font-weight: bold;
-  color: #888;
-  cursor: pointer;
+  line-height: 1.4;
+  color: #666;
 }
 
-.pg-toggle:hover {
+.pg-section-hint {
+  margin: 0;
+}
+
+.pg-section-hint code {
   color: #aaa;
 }
 
-.pg-advanced {
+.pg-section {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+}
+
+.pg-section-title {
+  padding: 12px 15px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #999;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pg-section-title:hover {
+  color: #ccc;
+}
+
+.pg-section[open] > .pg-section-title {
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.pg-section-body {
   display: flex;
   flex-direction: column;
   gap: 15px;
   padding: 15px;
-  background: #1a1a1a;
+}
+
+.pg-preview {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  background: #0f0f0f;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #9fd59f;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.pg-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pg-reset {
+  padding: 10px;
+  background: none;
   border: 1px solid #333;
-  border-radius: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #888;
+  cursor: pointer;
+}
+
+.pg-reset:hover {
+  color: #ccc;
+  border-color: #555;
 }
 
 .pg-apply {
@@ -169,6 +229,7 @@
     flex: none;
     width: 100%;
     padding: 15px;
+    height: auto;
     border-right: none;
     border-bottom: 1px solid #222;
   }

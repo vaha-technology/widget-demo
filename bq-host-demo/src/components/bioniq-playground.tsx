@@ -2,20 +2,20 @@ import {
   useId,
   useState,
   type ChangeEvent,
+  type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type SubmitEvent,
 } from "react";
 import { BioniqQuizWidget } from "./survey-widget";
-import {
-  loadConfig,
-  parseAdditionalData,
-  saveConfig,
-} from "../config/config-storage";
+import { clearConfig, loadConfig, saveConfig } from "../config/config-storage";
+import { buildInitConfig, validateConfig } from "../config/build-init-config";
 import {
   COUNTRIES,
+  HOST_CONTEXTS,
   LOCALES,
   QUESTIONNAIRES,
+  READ_LOCAL_FILES,
   THEMES,
   type Option,
   type PlaygroundConfig,
@@ -30,14 +30,13 @@ export const BioniqPlayground = () => {
   // config that was saved when the page loaded. The form edits a draft, and
   // "Apply" saves it and reloads the page.
   const [appliedConfig] = useState(loadConfig);
+  const [initConfig] = useState(() => buildInitConfig(appliedConfig));
   const [draft, setDraft] = useState<PlaygroundConfig>(appliedConfig);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const hostContextListId = useId();
 
-  const additionalData = parseAdditionalData(draft.additional_data);
-  const additionalDataError = "error" in additionalData ? additionalData.error : null;
-
-  const applied = parseAdditionalData(appliedConfig.additional_data);
-  const appliedAdditionalData = "data" in applied ? applied.data : {};
+  const errors = validateConfig(draft);
+  const hasErrors = Object.keys(errors).length > 0;
+  const draftPayload = hasErrors ? null : buildInitConfig(draft);
 
   const handleChange = (e: ChangeEvent<FieldElement>) => {
     const { name, value } = e.target;
@@ -46,16 +45,23 @@ export const BioniqPlayground = () => {
 
   const handleApply = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (additionalDataError) return;
+    if (hasErrors) return;
     saveConfig(draft);
     window.location.reload();
   };
 
-  const fieldProps = (name: FieldName) => ({
+  const handleReset = () => {
+    clearConfig();
+    window.location.reload();
+  };
+
+  // Shared props for every form control bound to a config field.
+  const bind = (name: FieldName) => ({
     name,
     value: draft[name],
     onChange: handleChange,
     className: "pg-input",
+    "aria-invalid": !!errors[name],
   });
 
   return (
@@ -70,92 +76,168 @@ export const BioniqPlayground = () => {
         <form onSubmit={handleApply} className="pg-form">
           <div className="pg-grid">
             <Field label="Country">
-              {(id) => (
-                <Select id={id} options={COUNTRIES} {...fieldProps("country_code")} />
-              )}
+              {(id) => <Select id={id} options={COUNTRIES} {...bind("country_code")} />}
             </Field>
             <Field label="Locale">
-              {(id) => <Select id={id} options={LOCALES} {...fieldProps("locale")} />}
+              {(id) => <Select id={id} options={LOCALES} {...bind("locale")} />}
             </Field>
           </div>
 
-          <button
-            type="button"
-            className="pg-toggle"
-            aria-expanded={showAdvanced}
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            {showAdvanced ? "▼ Hide Advanced Settings" : "▶ Show Advanced Settings"}
-          </button>
+          <Section title="Survey">
+            <Field
+              label="Questionnaire key"
+              hint='The current SDK build always loads "hlf_survey", whatever is chosen here.'
+            >
+              {(id) => <Select id={id} options={QUESTIONNAIRES} {...bind("questionnaire_key")} />}
+            </Field>
+            <Field label="UI Theme" hint="Not read by the current SDK build.">
+              {(id) => <Select id={id} options={THEMES} {...bind("questionnaire_theme")} />}
+            </Field>
+          </Section>
 
-          {showAdvanced && (
-            <div className="pg-advanced">
-              <Field label="Choose Survey">
-                {(id) => (
-                  <Select
-                    id={id}
-                    options={QUESTIONNAIRES}
-                    {...fieldProps("questionnaire_key")}
-                  />
-                )}
+          <Section title="Host">
+            <Field
+              label="Host context"
+              hint='"flight" turns on Conviva tracking (and a disclaimer for FR).'
+            >
+              {(id) => (
+                <>
+                  <Input id={id} list={hostContextListId} {...bind("host_context")} />
+                  <datalist id={hostContextListId}>
+                    {HOST_CONTEXTS.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+            <Field label="Distributor ID" hint="Sent as the lead's sponsor ID.">
+              {(id) => <Input id={id} {...bind("distributor_id")} />}
+            </Field>
+            <Field label="Redirection URL" error={errors.callback_url}>
+              {(id) => <Input id={id} type="url" {...bind("callback_url")} />}
+            </Field>
+            <Field label="Mount selector" error={errors.selector}>
+              {(id) => <Input id={id} {...bind("selector")} />}
+            </Field>
+          </Section>
+
+          <Section title="Lead prefill">
+            <Field label="Name">
+              {(id) => <Input id={id} {...bind("name_to_prefill")} />}
+            </Field>
+            <Field label="Email">
+              {(id) => <Input id={id} type="email" {...bind("email_to_prefill")} />}
+            </Field>
+          </Section>
+
+          <Section title="Translations (Phrase)">
+            <p className="pg-section-hint">
+              Sent as <code>i18n</code>. Leave a field empty to use the SDK's
+              built-in value.
+            </p>
+            <Field label="Distribution">
+              {(id) => <Input id={id} {...bind("i18n_distribution")} />}
+            </Field>
+            <Field label="Environment secret">
+              {(id) => <Input id={id} {...bind("i18n_secret")} />}
+            </Field>
+            <div className="pg-grid">
+              <Field label="Fallback locale">
+                {(id) => <Input id={id} placeholder="en" {...bind("i18n_default_locale")} />}
               </Field>
-              <Field label="UI Theme">
-                {(id) => (
-                  <Select id={id} options={THEMES} {...fieldProps("questionnaire_theme")} />
-                )}
-              </Field>
-              <Field label="Redirection URL">
-                {(id) => <input id={id} type="url" {...fieldProps("callback_url")} />}
-              </Field>
-              <Field label="Lead Prefill (Name)">
-                {(id) => <input id={id} {...fieldProps("name_to_prefill")} />}
-              </Field>
-              <Field label="Lead Prefill (Email)">
-                {(id) => <input id={id} type="email" {...fieldProps("email_to_prefill")} />}
-              </Field>
-              <Field label="Additional Data (JSON)" error={additionalDataError}>
-                {(id) => (
-                  <textarea
-                    id={id}
-                    spellCheck={false}
-                    aria-invalid={!!additionalDataError}
-                    {...fieldProps("additional_data")}
-                    className="pg-input pg-textarea"
-                  />
-                )}
+              <Field label="App version">
+                {(id) => <Input id={id} placeholder="1.0.0" {...bind("i18n_app_version")} />}
               </Field>
             </div>
-          )}
+          </Section>
 
-          <button
-            type="submit"
-            className="pg-apply"
-            disabled={!!additionalDataError}
-          >
-            Apply new settings
-          </button>
+          <Section title="Advanced">
+            <Field label="Read local files">
+              {(id) => (
+                <Select id={id} options={READ_LOCAL_FILES} {...bind("read_local_files")} />
+              )}
+            </Field>
+            <Field
+              label="Additional data (JSON)"
+              hint="Sent as additional_data. Not read by the current SDK build."
+              error={errors.additional_data}
+            >
+              {(id) => (
+                <textarea
+                  id={id}
+                  spellCheck={false}
+                  {...bind("additional_data")}
+                  className="pg-input pg-textarea"
+                />
+              )}
+            </Field>
+            <Field
+              label="Extra params (JSON)"
+              hint="Merged into the top level of the init config. Overrides the fields above."
+              error={errors.extra_params}
+            >
+              {(id) => (
+                <textarea
+                  id={id}
+                  spellCheck={false}
+                  placeholder='{ "some_new_param": true }'
+                  {...bind("extra_params")}
+                  className="pg-input pg-textarea"
+                />
+              )}
+            </Field>
+          </Section>
+
+          <Section title="Init payload preview">
+            <p className="pg-section-hint">
+              What <code>bqSurvey.init()</code> will receive after Apply. The
+              widget also adds <code>onInit</code>.
+            </p>
+            <pre className="pg-preview">
+              {draftPayload
+                ? JSON.stringify(draftPayload, null, 2)
+                : "Fix the errors above to see the payload."}
+            </pre>
+          </Section>
+
+          <div className="pg-actions">
+            <button type="submit" className="pg-apply" disabled={hasErrors}>
+              Apply new settings
+            </button>
+            <button type="button" className="pg-reset" onClick={handleReset}>
+              Reset to defaults
+            </button>
+          </div>
         </form>
       </aside>
 
       <main className="pg-main">
         <div className="pg-canvas">
-          <BioniqQuizWidget
-            {...appliedConfig}
-            additional_data={appliedAdditionalData}
-          />
+          <BioniqQuizWidget {...initConfig} />
         </div>
       </main>
     </div>
   );
 };
 
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="pg-section">
+      <summary className="pg-section-title">{title}</summary>
+      <div className="pg-section-body">{children}</div>
+    </details>
+  );
+}
+
 interface FieldProps {
   label: string;
-  error?: string | null;
+  hint?: string;
+  error?: string;
   children: (id: string) => ReactNode;
 }
 
-function Field({ label, error, children }: FieldProps) {
+function Field({ label, hint, error, children }: FieldProps) {
   const id = useId();
   return (
     <div className="pg-field">
@@ -163,9 +245,17 @@ function Field({ label, error, children }: FieldProps) {
         {label}
       </label>
       {children(id)}
-      {error && <span className="pg-error">{error}</span>}
+      {error ? (
+        <span className="pg-error">{error}</span>
+      ) : (
+        hint && <span className="pg-field-hint">{hint}</span>
+      )}
     </div>
   );
+}
+
+function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input autoComplete="off" spellCheck={false} {...props} />;
 }
 
 interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "children"> {

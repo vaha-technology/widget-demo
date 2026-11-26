@@ -14,6 +14,15 @@ export interface BioniqQuizWidgetProps {
   email_to_prefill?: string;
   name_to_prefill?: string;
   additional_data?: Record<string, unknown>;
+  /** Boolean flag read by the SDK. Omit it to use the SDK's default. */
+  read_local_files?: boolean;
+  /** Phrase OTA translation settings. Omitted fields use the SDK's built-in values. */
+  i18n?: {
+    distribution?: string;
+    secret?: string;
+    defaultLocale?: string;
+    appVersion?: string;
+  };
   onInit?: () => void;
   /** Any extra fields are passed through to the SDK as-is. */
   [key: string]: unknown;

@@ -50,6 +50,15 @@ export const THEMES: Option[] = [
   { value: "blue_orange", label: "Blue Orange" },
 ];
 
+/** Suggestions only: host_context accepts any string. "flight" enables Conviva tracking. */
+export const HOST_CONTEXTS = ["flight", "herbalife", "vanilla-demo"];
+
+export const READ_LOCAL_FILES: Option[] = [
+  { value: "", label: "Not set (SDK default)" },
+  { value: "true", label: "true" },
+  { value: "false", label: "false" },
+];
+
 /** Playground form state. All values are strings because they come from form fields. */
 export interface PlaygroundConfig {
   questionnaire_key: string;
@@ -62,8 +71,17 @@ export interface PlaygroundConfig {
   host_context: string;
   callback_url: string;
   selector: string;
+  /** "", "true" or "false". Empty means the param is not sent. */
+  read_local_files: string;
+  /** Phrase OTA settings, sent as `i18n`. Empty fields use the SDK's built-in values. */
+  i18n_distribution: string;
+  i18n_secret: string;
+  i18n_default_locale: string;
+  i18n_app_version: string;
   /** JSON object, kept as text so it can be edited in a textarea. */
   additional_data: string;
+  /** JSON object merged into the top level of the init config, for params not covered above. */
+  extra_params: string;
 }
 
 export const DEFAULT_CONFIG: PlaygroundConfig = {
@@ -77,5 +95,11 @@ export const DEFAULT_CONFIG: PlaygroundConfig = {
   host_context: "flight",
   callback_url: "https://bioniq.com/products/go",
   selector: "#app",
+  read_local_files: "",
+  i18n_distribution: "",
+  i18n_secret: "",
+  i18n_default_locale: "",
+  i18n_app_version: "",
   additional_data: JSON.stringify({ source: "direct-mail" }, null, 2),
+  extra_params: "",
 };

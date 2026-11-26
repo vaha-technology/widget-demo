@@ -23,8 +23,12 @@ export function saveConfig(config: PlaygroundConfig): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
 }
 
-/** Parses the additional_data field. Returns an error message instead of throwing. */
-export function parseAdditionalData(
+export function clearConfig(): void {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+/** Parses a JSON-object form field. Returns an error message instead of throwing. */
+export function parseJsonObject(
   text: string,
 ): { data: Record<string, unknown> } | { error: string } {
   if (!text.trim()) return { data: {} };
